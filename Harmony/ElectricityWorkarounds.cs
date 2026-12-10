@@ -1,5 +1,7 @@
 using HarmonyLib;
+using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using UnityEngine;
 
@@ -197,6 +199,7 @@ public class ElectricityWorkarounds : IModApi
     // ####################################################################
 
     static bool PM_Loaded = false;
+    static bool PM_PreserveRecoveryBackup = false;
 
     [HarmonyPatch(typeof(PowerManager))]
     [HarmonyPatch(MethodType.Constructor)]
@@ -205,25 +208,113 @@ public class ElectricityWorkarounds : IModApi
         static void Prefix()
         {
             PM_Loaded = false;
+            PM_PreserveRecoveryBackup = false;
         }
     }
 
     [HarmonyPatch(typeof(PowerManager), nameof(PowerManager.LoadPowerManager))]
     public class PowerManager_LoadPowerManager
     {
-        static void Postfix()
+        static void ClearNodes(List<PowerItem> circuits, List<PowerSource> sources,
+            List<PowerTrigger> triggers, Dictionary<Vector3i, PowerItem> items)
         {
+            circuits.Clear();
+            sources.Clear();
+            triggers.Clear();
+            items.Clear();
+        }
+
+        static void ReadFile(PowerManager manager, string path)
+        {
+            using (Stream stream = SdFile.OpenRead(path))
+            using (PooledBinaryReader reader = MemoryPools.poolBinaryReader.AllocSync(false))
+            {
+                reader.SetBaseStream(stream);
+                manager.Read(reader);
+            }
+        }
+
+        static bool Prefix(PowerManager __instance, List<PowerItem> ___Circuits,
+            List<PowerSource> ___PowerSources, List<PowerTrigger> ___PowerTriggers,
+            Dictionary<Vector3i, PowerItem> ___PowerItemDictionary)
+        {
+            PM_Loaded = false;
+            PM_PreserveRecoveryBackup = false;
+            string path = string.Format("{0}/{1}", GameIO.GetSaveGameDir(), "power.dat");
+            string backup = string.Format("{0}/{1}", GameIO.GetSaveGameDir(), "power.dat.bak");
+            bool primaryExists = SdFile.Exists(path);
+            bool backupExists = SdFile.Exists(backup);
+            if (!primaryExists && !backupExists)
+            {
+                PM_Loaded = true;
+                return false;
+            }
+
+            ClearNodes(___Circuits, ___PowerSources, ___PowerTriggers, ___PowerItemDictionary);
+            try
+            {
+                ReadFile(__instance, path);
+            }
+            catch (Exception error)
+            {
+                Log.Warning("Failed to load power.dat: {0}", error);
+                ClearNodes(___Circuits, ___PowerSources, ___PowerTriggers, ___PowerItemDictionary);
+                if (!backupExists)
+                {
+                    Log.Error("Power manager backup is missing; refusing to overwrite the failed save");
+                    throw new InvalidDataException("Failed to load power.dat and no backup is available", error);
+                }
+                try
+                {
+                    Log.Warning("Attempting to recover the power manager from power.dat.bak");
+                    ReadFile(__instance, backup);
+                    PM_PreserveRecoveryBackup = true;
+                }
+                catch (Exception backupError)
+                {
+                    ClearNodes(___Circuits, ___PowerSources, ___PowerTriggers, ___PowerItemDictionary);
+                    Log.Error("Failed to load power manager backup; refusing to overwrite either save");
+                    throw new InvalidDataException("Failed to load power.dat and its backup",
+                        new AggregateException(error, backupError));
+                }
+            }
             PM_Loaded = true;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(PowerManager))]
+    [HarmonyPatch("SavePowerManager")]
+    public class PowerManager_SavePowerManager
+    {
+        static bool Prefix()
+        {
+            if (PM_Loaded) return true;
+            Log.Warning("Power manager was not loaded; refusing to save its state");
+            return false;
         }
     }
 
     [HarmonyPatch(typeof(PowerManager), nameof(PowerManager.savePowerDataThreaded))]
     public class PowerManager_savePowerDataThreaded
     {
-        static bool Prefix(ref int __result)
+        static bool Prefix(ThreadManager.ThreadInfo _threadInfo, ref int __result)
         {
-            __result = -1;
-            return PM_Loaded;
+            if (!PM_PreserveRecoveryBackup) return true;
+            PooledExpandableMemoryStream stream = (PooledExpandableMemoryStream)_threadInfo.parameter;
+            try
+            {
+                stream.Position = 0;
+                string path = string.Format("{0}/{1}", GameIO.GetSaveGameDir(), "power.dat");
+                StreamUtils.WriteStreamToFile(stream, path);
+                PM_PreserveRecoveryBackup = false;
+                __result = -1;
+                return false;
+            }
+            finally
+            {
+                MemoryPools.poolMemoryStream.FreeSync(stream);
+            }
         }
     }
 

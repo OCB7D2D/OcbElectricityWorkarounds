@@ -44,18 +44,19 @@ step over the plate, the power will go on after the delay but never
 turn off. Power should never be on in the first place in this case.
 This applies also to trip wires and motion sensors.
 
-## Fix 4 - Potential bugfix for vanilla power.dat reset
+## Fix 4 - Protect power.dat when loading fails
 
-When the save game doesn't load correctly or is aborted too early,
-the PowerManager will still write it's state to disk, even though
-it might not have been loaded yet, thus overwriting existing save.
-Note that this Bug seems fixed with A21, but my fix is still included,
-as it may add even a bit more protection and it doesn't hurt.
+The power manager will not save until its previous state has loaded.
+If the primary save fails to load, the mod tries the backup and keeps
+it intact until a recovered state has been saved successfully. If both
+files fail to load, or the backup is missing, loading fails and neither
+file is overwritten. A new world without either file can save normally.
 
 ## Changes
 
 ### Unreleased
 
+- Protect power saves and backups when loading fails
 - Update compatibility for 7 Days to Die V3.4
 
 ### Version 0.4.1
