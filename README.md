@@ -1,4 +1,4 @@
-# OCB Electricity Bugfixes - 7 Days to Die (A21) Addon
+# OCB Electricity Bugfixes - 7 Days to Die (V3.4) Addon
 
 This Mod fixes some Bugs I found in the original game during the
 development of my Electricity Overhaul Mod. I've extracted these
@@ -54,7 +54,7 @@ file is overwritten. A new world without either file can save normally.
 
 ## Changes
 
-### Unreleased
+### Version 0.5.0
 
 - Recover power saves from backups when the primary save is missing or corrupt
 - Prevent sensors and trip triggers from being reactivated when deactivated
@@ -95,11 +95,11 @@ file is overwritten. A new world without either file can save normally.
 
 ### Download and Install
 
-Simply download here from GitHub and put into your A21 Mods folder:
+Simply download here from GitHub and put into your V3.4 Mods folder:
 
 - https://github.com/OCB7D2D/OcbElectricityWorkarounds/releases (preferred method)
 - https://github.com/OCB7D2D/OcbElectricityWorkarounds/archive/master.zip (master branch)
 
 ## Compatibility
 
-Developed initially for version A20(b218), updated through A21.2(b37)
+Developed initially for version A20(b218); V3.4 compatibility is under review.
