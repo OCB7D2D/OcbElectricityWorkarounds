@@ -218,13 +218,12 @@ public class ElectricityWorkarounds : IModApi
     [HarmonyPatch(typeof(PowerManager), nameof(PowerManager.LoadPowerManager))]
     public class PowerManager_LoadPowerManager
     {
-        static void ClearNodes(List<PowerItem> circuits, List<PowerSource> sources,
-            List<PowerTrigger> triggers, Dictionary<Vector3i, PowerItem> items)
+        static void ClearNodes(PowerManager manager)
         {
-            circuits.Clear();
-            sources.Clear();
-            triggers.Clear();
-            items.Clear();
+            manager.Circuits.Clear();
+            manager.PowerSources.Clear();
+            manager.PowerTriggers.Clear();
+            manager.PowerItemDictionary.Clear();
         }
 
         static void ReadFile(PowerManager manager, string path)
@@ -237,9 +236,7 @@ public class ElectricityWorkarounds : IModApi
             }
         }
 
-        static bool Prefix(PowerManager __instance, List<PowerItem> ___Circuits,
-            List<PowerSource> ___PowerSources, List<PowerTrigger> ___PowerTriggers,
-            Dictionary<Vector3i, PowerItem> ___PowerItemDictionary)
+        static bool Prefix(PowerManager __instance)
         {
             PM_Loaded = false;
             PM_PreserveRecoveryBackup = false;
@@ -253,7 +250,7 @@ public class ElectricityWorkarounds : IModApi
                 return false;
             }
 
-            ClearNodes(___Circuits, ___PowerSources, ___PowerTriggers, ___PowerItemDictionary);
+            ClearNodes(__instance);
             Exception primaryError = null;
             if (primaryExists)
             {
@@ -265,7 +262,7 @@ public class ElectricityWorkarounds : IModApi
                 {
                     primaryError = error;
                     Log.Warning("Failed to load power.dat: {0}", error);
-                    ClearNodes(___Circuits, ___PowerSources, ___PowerTriggers, ___PowerItemDictionary);
+                    ClearNodes(__instance);
                 }
             }
 
@@ -289,7 +286,7 @@ public class ElectricityWorkarounds : IModApi
                 }
                 catch (Exception backupError)
                 {
-                    ClearNodes(___Circuits, ___PowerSources, ___PowerTriggers, ___PowerItemDictionary);
+                    ClearNodes(__instance);
                     Log.Error("Failed to load power manager backup; refusing to overwrite either save");
                     if (primaryError != null)
                     {
@@ -305,8 +302,7 @@ public class ElectricityWorkarounds : IModApi
         }
     }
 
-    [HarmonyPatch(typeof(PowerManager))]
-    [HarmonyPatch("SavePowerManager")]
+    [HarmonyPatch(typeof(PowerManager), nameof(PowerManager.SavePowerManager))]
     public class PowerManager_SavePowerManager
     {
         static bool Prefix()
