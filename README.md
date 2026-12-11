@@ -56,6 +56,8 @@ file is overwritten. A new world without either file can save normally.
 
 ### Unreleased
 
+- Prevent sensors and trip triggers from being reactivated when deactivated
+- Prevent cyclic trigger graphs from looping during disconnect traversal
 - Protect power saves and backups when loading fails
 - Update compatibility for 7 Days to Die V3.4
 

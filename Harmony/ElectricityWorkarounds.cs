@@ -59,6 +59,7 @@ public class ElectricityWorkarounds : IModApi
             if (__instance.delayStartTime != -1f) return;
             // Don't apply the new behavior to real switches
             if (__instance.TriggerType == PowerTrigger.TriggerTypes.Switch) return;
+            if (!__instance.isTriggered) return;
             __instance.isActive = true;
             __instance.lastPowerTime = Time.time;
             __instance.powerTime = GetTimeByDuration(
@@ -119,8 +120,10 @@ public class ElectricityWorkarounds : IModApi
             // Stops until a child is active itself
             ResetTriggeredByParent(__instance);
 
-            List<PowerItem> disconnects = new List<PowerItem>();
+            HashSet<PowerItem> disconnects = new HashSet<PowerItem>();
+            HashSet<PowerItem> visited = new HashSet<PowerItem>();
             Queue<PowerTrigger> queue = new Queue<PowerTrigger>();
+            visited.Add(__instance);
             queue.Enqueue(__instance);
             while (queue.Count > 0)
             {
@@ -137,7 +140,7 @@ public class ElectricityWorkarounds : IModApi
                             // downstream is active, so skip it completely
                             if (trigger.IsActive) continue;
                             // Otherwise check new child trigger
-                            queue.Enqueue(trigger);
+                            if (visited.Add(trigger)) queue.Enqueue(trigger);
                         }
                         else
                         {
