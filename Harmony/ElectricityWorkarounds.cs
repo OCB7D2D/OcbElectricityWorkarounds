@@ -254,18 +254,32 @@ public class ElectricityWorkarounds : IModApi
             }
 
             ClearNodes(___Circuits, ___PowerSources, ___PowerTriggers, ___PowerItemDictionary);
-            try
+            Exception primaryError = null;
+            if (primaryExists)
             {
-                ReadFile(__instance, path);
+                try
+                {
+                    ReadFile(__instance, path);
+                }
+                catch (Exception error)
+                {
+                    primaryError = error;
+                    Log.Warning("Failed to load power.dat: {0}", error);
+                    ClearNodes(___Circuits, ___PowerSources, ___PowerTriggers, ___PowerItemDictionary);
+                }
             }
-            catch (Exception error)
+
+            if (primaryError != null || !primaryExists)
             {
-                Log.Warning("Failed to load power.dat: {0}", error);
-                ClearNodes(___Circuits, ___PowerSources, ___PowerTriggers, ___PowerItemDictionary);
                 if (!backupExists)
                 {
-                    Log.Error("Power manager backup is missing; refusing to overwrite the failed save");
-                    throw new InvalidDataException("Failed to load power.dat and no backup is available", error);
+                    if (primaryError != null)
+                    {
+                        Log.Error("Power manager backup is missing; refusing to overwrite the failed save");
+                        throw new InvalidDataException("Failed to load power.dat and no backup is available", primaryError);
+                    }
+                    PM_Loaded = true;
+                    return false;
                 }
                 try
                 {
@@ -277,8 +291,13 @@ public class ElectricityWorkarounds : IModApi
                 {
                     ClearNodes(___Circuits, ___PowerSources, ___PowerTriggers, ___PowerItemDictionary);
                     Log.Error("Failed to load power manager backup; refusing to overwrite either save");
-                    throw new InvalidDataException("Failed to load power.dat and its backup",
-                        new AggregateException(error, backupError));
+                    if (primaryError != null)
+                    {
+                        throw new InvalidDataException("Failed to load power.dat and its backup",
+                            new AggregateException(primaryError, backupError));
+                    }
+                    throw new InvalidDataException("Failed to load power.dat.bak",
+                        backupError);
                 }
             }
             PM_Loaded = true;
