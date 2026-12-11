@@ -54,6 +54,10 @@ as it may add even a bit more protection and it doesn't hurt.
 
 ## Changes
 
+### Unreleased
+
+- Update compatibility for 7 Days to Die V3.4
+
 ### Version 0.4.1
 
 - Change mod folder to add OCB prefix

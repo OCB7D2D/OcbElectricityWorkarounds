@@ -49,22 +49,17 @@ public class ElectricityWorkarounds : IModApi
         return -1;
     }
 
-    [HarmonyPatch(typeof(PowerTrigger))]
-    [HarmonyPatch("set_IsTriggered")]
+    [HarmonyPatch(typeof(PowerTrigger), nameof(PowerTrigger.IsTriggered), MethodType.Setter)]
     public class PowerTrigger_SetIsTriggered
     {
-        static void Postfix(PowerTrigger __instance,
-            float ___delayStartTime,
-            ref bool ___isActive,
-            ref float ___lastPowerTime,
-            ref float ___powerTime)
+        static void Postfix(PowerTrigger __instance)
         {
-            if (___delayStartTime != -1.0) return;
+            if (__instance.delayStartTime != -1f) return;
             // Don't apply the new behavior to real switches
             if (__instance.TriggerType == PowerTrigger.TriggerTypes.Switch) return;
-            ___isActive = true;
-            ___lastPowerTime = Time.time;
-            ___powerTime = GetTimeByDuration(
+            __instance.isActive = true;
+            __instance.lastPowerTime = Time.time;
+            __instance.powerTime = GetTimeByDuration(
                 __instance.TriggerPowerDuration);
         }
     }
@@ -102,12 +97,10 @@ public class ElectricityWorkarounds : IModApi
         }
     }
 
-    [HarmonyPatch(typeof(PowerTrigger))]
-    [HarmonyPatch("HandleDisconnectChildren")]
+    [HarmonyPatch(typeof(PowerTrigger), nameof(PowerTrigger.HandleDisconnectChildren))]
     public class PowerTrigger_HandleDisconnectChildren
     {
-        static bool Prefix(PowerTrigger __instance, ref bool ___hasChangesLocal,
-            ref bool ___lastTriggered, ref bool ___isTriggered, bool ___parentTriggered)
+        static bool Prefix(PowerTrigger __instance)
         {
             // Let the world know that we are no longer active
             // Otherwise the new state will not be persisted
@@ -118,7 +111,7 @@ public class ElectricityWorkarounds : IModApi
             }
 
             // Abort now if I'm also parent triggered
-            if (___parentTriggered) return false;
+            if (__instance.parentTriggered) return false;
 
             // Reset all parent triggers on children
             // Stops until a child is active itself
@@ -185,19 +178,17 @@ public class ElectricityWorkarounds : IModApi
     // would still be turned on after the delay, but never turned off...
     // ####################################################################
 
-    [HarmonyPatch(typeof(PowerTrigger))]
-    [HarmonyPatch("CachedUpdateCall")]
+    [HarmonyPatch(typeof(PowerTrigger), nameof(PowerTrigger.CachedUpdateCall))]
     public class PowerTrigger_CachedUpdateCall
     {
-        static void Prefix(PowerTrigger __instance,
-            bool ___isTriggered, ref float ___delayStartTime)
+        static void Prefix(PowerTrigger __instance)
         {
             // Check if trigger is being deactivated and if trigger duration is set to `triggered` (instant on/off)
             // In that case it doesn't make sense to wait for the start delay, since it should instantly turn off again
             // Unfortunately in the original game this edge-cause would cause the power to be on permanently (this fixes it).
-            if (___isTriggered == false && __instance.TriggerPowerDuration == PowerTrigger.TriggerPowerDurationTypes.Triggered)
+            if (!__instance.isTriggered && __instance.TriggerPowerDuration == PowerTrigger.TriggerPowerDurationTypes.Triggered)
             {
-                ___delayStartTime = -1;
+                __instance.delayStartTime = -1f;
             }
         }
     }
@@ -217,8 +208,7 @@ public class ElectricityWorkarounds : IModApi
         }
     }
 
-    [HarmonyPatch(typeof(PowerManager))]
-    [HarmonyPatch("LoadPowerManager")]
+    [HarmonyPatch(typeof(PowerManager), nameof(PowerManager.LoadPowerManager))]
     public class PowerManager_LoadPowerManager
     {
         static void Postfix()
@@ -227,8 +217,7 @@ public class ElectricityWorkarounds : IModApi
         }
     }
 
-    [HarmonyPatch(typeof(PowerManager))]
-    [HarmonyPatch("savePowerDataThreaded")]
+    [HarmonyPatch(typeof(PowerManager), nameof(PowerManager.savePowerDataThreaded))]
     public class PowerManager_savePowerDataThreaded
     {
         static bool Prefix(ref int __result)
